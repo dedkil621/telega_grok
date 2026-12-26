@@ -21,7 +21,7 @@ async def telegram_client() -> TelegramClient:
     session = os.getenv("TELEGRAM_SESSION_STRING", "").strip()
     if not (api_id and api_hash and session):
         raise RuntimeError(
-            "Telegram is not configured yet. Add TELEGRAM_API_ID, "
+            "Telegram is not configured. Add TELEGRAM_API_ID, "
             "TELEGRAM_API_HASH and TELEGRAM_SESSION_STRING in Render Environment."
         )
     async with _client_lock:
@@ -39,13 +39,8 @@ async def get_my_account() -> dict[str, Any]:
     """Show the Telegram account currently connected to this private MCP server."""
     client = await telegram_client()
     me = await client.get_me()
-    return {
-        "id": me.id,
-        "username": me.username,
-        "first_name": me.first_name,
-        "last_name": me.last_name,
-        "phone": me.phone,
-    }
+    return {"id": me.id, "username": me.username, "first_name": me.first_name,
+            "last_name": me.last_name, "phone": me.phone}
 
 
 @mcp.tool()
@@ -56,14 +51,11 @@ async def list_dialogs(limit: int = 25) -> list[dict[str, Any]]:
     result = []
     async for dialog in client.iter_dialogs(limit=limit):
         entity = dialog.entity
-        result.append({
-            "id": dialog.id,
-            "name": dialog.name,
-            "username": getattr(entity, "username", None),
-            "unread_count": dialog.unread_count,
-            "is_group": bool(dialog.is_group),
-            "is_channel": bool(dialog.is_channel),
-        })
+        result.append({"id": dialog.id, "name": dialog.name,
+                       "username": getattr(entity, "username", None),
+                       "unread_count": dialog.unread_count,
+                       "is_group": bool(dialog.is_group),
+                       "is_channel": bool(dialog.is_channel)})
     return result
 
 
@@ -75,19 +67,17 @@ async def get_messages(chat: str, limit: int = 20) -> list[dict[str, Any]]:
     entity = await client.get_entity(int(chat) if chat.lstrip("-").isdigit() else chat)
     result = []
     async for message in client.iter_messages(entity, limit=limit):
-        result.append({
-            "id": message.id,
-            "date": message.date.isoformat() if message.date else None,
-            "sender_id": message.sender_id,
-            "text": message.message or "",
-            "outgoing": bool(message.out),
-        })
+        result.append({"id": message.id,
+                       "date": message.date.isoformat() if message.date else None,
+                       "sender_id": message.sender_id,
+                       "text": message.message or "",
+                       "outgoing": bool(message.out)})
     return result
 
 
 @mcp.tool()
 async def send_message(chat: str, text: str) -> dict[str, Any]:
-    """Send exactly one message to exactly one specified Telegram chat. Use only after the user has approved both the recipient and the exact message text. Never use for bulk or unsolicited messaging."""
+    """Send one message to one specified chat, only after the user approves the recipient and exact text. Never use for bulk or unsolicited messaging."""
     if not chat.strip() or not text.strip():
         raise ValueError("Both chat and message text are required.")
     if len(text) > 4000:
@@ -106,26 +96,19 @@ async def app(scope, receive, send):
         response = JSONResponse({"ok": True, "service": "telegram-personal-mcp"})
         await response(scope, receive, send)
         return
-
     if scope["type"] == "http":
         expected = os.getenv("MCP_ACCESS_TOKEN", "")
         headers = dict(scope.get("headers", []))
         supplied = headers.get(b"authorization", b"").decode("latin-1")
         valid = bool(expected) and hmac.compare_digest(supplied, "Bearer " + expected)
         if not valid:
-            response = JSONResponse(
-                {"error": "unauthorized"},
-                status_code=401,
-                headers={"WWW-Authenticate": "Bearer"},
-            )
+            response = JSONResponse({"error": "unauthorized"}, status_code=401,
+                                    headers={"WWW-Authenticate": "Bearer"})
             await response(scope, receive, send)
             return
-
     await mcp_app(scope, receive, send)
 
 
 if __name__ == "__main__":
-    if not os.getenv("MCP_ACCESS_TOKEN"):
-        raise RuntimeError("MCP_ACCESS_TOKEN must be configured.")
-    port = int(os.getenv("PORT", "8000"))
+    port = int(os.getenv("PORT", "10000"))
     uvicorn.run(app, host="0.0.0.0", port=port)
