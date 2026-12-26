@@ -88,7 +88,7 @@ async def send_message(chat: str, text: str) -> dict[str, Any]:
     return {"sent": True, "chat_id": sent.chat_id, "message_id": sent.id}
 
 
-mcp_app = mcp.streamable_http_app(stateless_http=True)
+mcp_app = mcp.streamable_http_app()
 
 
 async def app(scope, receive, send):
